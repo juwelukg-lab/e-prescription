@@ -46,3 +46,7 @@ next-env.d.ts
 /data
 
 !.env.example
+
+.vercel
+.env*
+!.env.example
