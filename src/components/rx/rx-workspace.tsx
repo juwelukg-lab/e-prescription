@@ -301,7 +301,7 @@ export function RxWorkspace({
           </Section>
 
           <Section icon={FlaskConical} title="Investigations">
-            <PhraseField label="Advised tests" values={draft.investigations} onChange={(x) => set("investigations", x)} suggestions={favourites.investigation} compact />
+            <PhraseField label="Advised tests" values={draft.investigations} onChange={(x) => set("investigations", x)} suggestions={favourites.investigation} saveTo={{ category: "investigation", label: "Investigation" }} compact />
           </Section>
 
           <Section icon={Stethoscope} title="Diagnosis">

@@ -3,6 +3,8 @@
 import { useId, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { X, Plus, GripVertical } from "lucide-react";
+import { addFavourite } from "@/app/actions/rx";
+import type { Category } from "@/lib/catalog";
 
 type Props = {
   label: string;
@@ -13,13 +15,15 @@ type Props = {
   tone?: "default" | "danger";
   compact?: boolean;
   numbered?: boolean;
+  /** Text typed by hand and added (+ or Enter) is also saved to this quick-pick list. */
+  saveTo?: { category: Category; label: string };
 };
 
 /**
  * Chip list with typeahead. Enter adds the highlighted suggestion or the typed text.
  * Click a chip to edit it; drag the grip to reorder.
  */
-export function PhraseField({ label, values, onChange, suggestions, placeholder, tone = "default", compact, numbered }: Props) {
+export function PhraseField({ label, values, onChange, suggestions, placeholder, tone = "default", compact, numbered, saveTo }: Props) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(-1);
@@ -28,6 +32,9 @@ export function PhraseField({ label, values, onChange, suggestions, placeholder,
   const inputRef = useRef<HTMLInputElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const listId = useId();
+  const [saved, setSaved] = useState<string[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const lower = new Set(values.map((v) => v.toLowerCase()));
   // Lower-case, punctuation-free, with common abbreviations spelled out (USG = ultrasonogram, X-ray = xray).
@@ -38,7 +45,7 @@ export function PhraseField({ label, values, onChange, suggestions, placeholder,
       .trim();
   const matches = useMemo(() => {
     const q = text.trim().toLowerCase();
-    const pool = suggestions.filter((s) => !lower.has(s.toLowerCase()));
+    const pool = [...suggestions, ...saved].filter((s) => !lower.has(s.toLowerCase()));
     if (!q) return pool.slice(0, 8);
     const starts = pool.filter((s) => s.toLowerCase().startsWith(q));
     const contains = pool.filter((s) => !s.toLowerCase().startsWith(q) && s.toLowerCase().includes(q));
@@ -54,12 +61,23 @@ export function PhraseField({ label, values, onChange, suggestions, placeholder,
         : [];
     return [...starts, ...contains, ...loose].slice(0, 8);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, suggestions, values]);
+  }, [text, suggestions, saved, values]);
+  const known = useMemo(() => new Set([...suggestions, ...saved].map((s) => s.toLowerCase())), [suggestions, saved]);
 
   function add(v: string) {
     const t = v.trim();
     if (!t) return;
     if (!lower.has(t.toLowerCase())) onChange([...values, t]);
+    // New phrase typed by hand: keep it in the quick-pick list straight away (not only when the Rx is saved).
+    if (saveTo && !known.has(t.toLowerCase())) {
+      setSaved((s) => [...s, t]);
+      setNote(`Saved to ${saveTo.label} list`);
+      clearTimeout(noteTimer.current);
+      noteTimer.current = setTimeout(() => setNote(null), 2500);
+      addFavourite(saveTo.category, t).then((r) => {
+        if (!r.ok) setNote(`Could not save to ${saveTo.label} list`);
+      }, () => setNote(`Could not save to ${saveTo.label} list`));
+    }
     setText("");
     setHi(-1);
     setOpen(false); // reopens on typing or ↓, so the list never sits over the next section
@@ -183,10 +201,17 @@ export function PhraseField({ label, values, onChange, suggestions, placeholder,
             onBlur={() => { closeTimer.current = setTimeout(() => setOpen(false), 120); }}
             onKeyDown={onKey}
           />
-          <button type="button" className="btn btn-secondary btn-sm px-2" onClick={() => add(text)} aria-label="Add">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm px-2"
+            onClick={() => add(text)}
+            aria-label="Add"
+            title={saveTo ? `Add (new entries are also saved to the ${saveTo.label} list)` : "Add"}
+          >
             <Plus className="size-4" />
           </button>
         </div>
+        {note && <p className="mt-1 text-[11px] text-emerald-700" role="status">{note}</p>}
         {open && matches.length > 0 && (
           <ul
             id={listId}
