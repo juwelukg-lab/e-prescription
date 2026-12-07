@@ -3,6 +3,7 @@
 import { forwardRef, useId, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ChevronDown } from "lucide-react";
+import { expandLastWord, expandShortcut } from "@/lib/dose-shortcuts";
 
 type Props = {
   value: string;
@@ -14,6 +15,8 @@ type Props = {
   onEnter?: () => void;
   className?: string;
   inputProps?: React.InputHTMLAttributes<HTMLInputElement> & Record<`data-${string}`, string | boolean>;
+  /** Typing shortcuts (1ml111, 10d …) turn into Bangla on Space, Enter or leaving the field. */
+  shortcuts?: boolean;
 };
 
 /**
@@ -21,7 +24,7 @@ type Props = {
  * full list, ↑/↓ + Enter to choose. Free text is always allowed.
  */
 export const ComboInput = forwardRef<HTMLInputElement, Props>(function ComboInput(
-  { value, onChange, options, placeholder, label, onEnter, className, inputProps },
+  { value, onChange, options, placeholder, label, onEnter, className, inputProps, shortcuts },
   ref,
 ) {
   const [open, setOpen] = useState(false);
@@ -47,7 +50,33 @@ export const ComboInput = forwardRef<HTMLInputElement, Props>(function ComboInpu
     setHi(-1);
   }
 
+  /** Space after a shortcut word: replace the word before the caret with its Bangla text. */
+  function expandAtCaret(input: HTMLInputElement): boolean {
+    const caret = input.selectionStart ?? value.length;
+    if (caret !== (input.selectionEnd ?? caret)) return false;
+    const before = value.slice(0, caret);
+    const word = before.match(/\S+$/)?.[0];
+    const exp = word ? expandShortcut(word) : null;
+    if (!word || !exp) return false;
+    const head = before.slice(0, -word.length) + exp + " ";
+    onChange(head + value.slice(caret));
+    requestAnimationFrame(() => input.setSelectionRange(head.length, head.length));
+    return true;
+  }
+
+  /** Enter / leaving the field: expand a shortcut left at the end and drop the trailing space. */
+  function finish() {
+    if (!shortcuts) return;
+    const next = expandLastWord(value).trimEnd();
+    if (next !== value) onChange(next);
+  }
+
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === " " && shortcuts && expandAtCaret(e.currentTarget)) {
+      e.preventDefault();
+      setOpen(false);
+      return;
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (!open) {
@@ -62,6 +91,7 @@ export const ComboInput = forwardRef<HTMLInputElement, Props>(function ComboInpu
       e.preventDefault();
       if (visible && hi >= 0 && list[hi]) pick(list[hi]);
       else {
+        finish();
         setOpen(false);
         onEnter?.();
       }
@@ -93,6 +123,7 @@ export const ComboInput = forwardRef<HTMLInputElement, Props>(function ComboInpu
         }}
         onFocus={() => clearTimeout(closeTimer.current)}
         onBlur={() => {
+          finish();
           closeTimer.current = setTimeout(() => setOpen(false), 120);
         }}
         onKeyDown={onKeyDown}

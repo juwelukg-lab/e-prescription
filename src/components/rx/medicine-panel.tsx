@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { Search, Trash2, ArrowUp, ArrowDown, Repeat, Plus, Pill, Eraser, X } from "lucide-react";
 import { emptyLine, type DoseLine, type MedicineHit, type RxItem } from "@/lib/rx-types";
 import { ComboInput } from "./combo-input";
+import { expandLastWord } from "@/lib/dose-shortcuts";
 
 type Lists = { doses: string[]; durations: string[]; instructions: string[]; others: string[] };
 type Pending = { medicineId?: string; form?: string | null; brand: string; generic?: string | null; strength?: string | null; manufacturer?: string | null };
@@ -84,7 +85,8 @@ export function MedicinePanel({
       setDupe(`${medLabel(med)} was already on this prescription — added again.`);
       setTimeout(() => setDupe(null), 3000);
     }
-    onChange([...items, { key: key(), ...med, lines: [{ ...entry }] }]);
+    const line = { ...entry, dose: expandLastWord(entry.dose).trim(), duration: expandLastWord(entry.duration).trim(), others: expandLastWord(entry.others).trim() };
+    onChange([...items, { key: key(), ...med, lines: [line] }]);
     setSelected(null);
     setQ("");
     setResults([]);
@@ -190,11 +192,11 @@ export function MedicinePanel({
         <div className="mt-2.5 grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto]">
           <label className="block">
             <span className="label">Dose</span>
-            <ComboInput ref={doseRef} label="Dose" value={entry.dose} onChange={(v) => setEntry((e) => ({ ...e, dose: v }))} options={lists.doses} placeholder="1+0+1" onEnter={() => durationRef.current?.focus()} inputProps={{ className: "input input-sm pr-7 font-medium" }} />
+            <ComboInput ref={doseRef} label="Dose" value={entry.dose} onChange={(v) => setEntry((e) => ({ ...e, dose: v }))} options={lists.doses} placeholder="1+0+1 · 1ml111" shortcuts onEnter={() => durationRef.current?.focus()} inputProps={{ className: "input input-sm pr-7 font-medium" }} />
           </label>
           <label className="block">
             <span className="label">Duration</span>
-            <ComboInput ref={durationRef} label="Duration" value={entry.duration} onChange={(v) => setEntry((e) => ({ ...e, duration: v }))} options={lists.durations} placeholder="7 days" onEnter={() => instructionRef.current?.focus()} />
+            <ComboInput ref={durationRef} label="Duration" value={entry.duration} onChange={(v) => setEntry((e) => ({ ...e, duration: v }))} options={lists.durations} placeholder="7 days · 10d" shortcuts onEnter={() => instructionRef.current?.focus()} />
           </label>
           <label className="block">
             <span className="label">Instruction</span>
@@ -202,7 +204,7 @@ export function MedicinePanel({
           </label>
           <label className="block">
             <span className="label">Others</span>
-            <ComboInput ref={othersRef} label="Others" value={entry.others} onChange={(v) => setEntry((e) => ({ ...e, others: v }))} options={lists.others} placeholder="Continue" onEnter={commit} />
+            <ComboInput ref={othersRef} label="Others" value={entry.others} onChange={(v) => setEntry((e) => ({ ...e, others: v }))} options={lists.others} placeholder="Continue" shortcuts onEnter={commit} />
           </label>
           <div className="col-span-2 flex gap-1.5 sm:col-span-1">
             <button type="button" onClick={commit} className="btn btn-primary btn-sm h-8 flex-1" title="Add this medicine with its dosage to the prescription (Enter in Others)">
@@ -388,6 +390,7 @@ function MedRow({
                 onChange={(v) => setLine(n, { dose: v })}
                 options={lists.doses}
                 placeholder="Dose  1+0+1"
+                shortcuts
                 onEnter={() => focusNext(document.activeElement as HTMLElement)}
                 inputProps={{ "data-cell": true, "data-line-dose": true, ...(n === 0 ? { "data-dose": item.key } : {}), className: "input input-sm pr-7 font-medium" }}
               />
@@ -397,6 +400,7 @@ function MedRow({
                 onChange={(v) => setLine(n, { duration: v })}
                 options={lists.durations}
                 placeholder="Duration"
+                shortcuts
                 onEnter={() => focusNext(document.activeElement as HTMLElement)}
                 inputProps={{ "data-cell": true }}
               />
@@ -415,6 +419,7 @@ function MedRow({
                 onChange={(v) => setLine(n, { others: v })}
                 options={lists.others}
                 placeholder="Others"
+                shortcuts
                 onEnter={() => focusNext(document.activeElement as HTMLElement)}
                 inputProps={{ "data-cell": true }}
               />
