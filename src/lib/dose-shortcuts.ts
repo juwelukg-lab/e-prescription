@@ -3,7 +3,8 @@
  * after it (or when the field is left / Enter is pressed):
  *
  *   Dose      1ml111 → ১ মিলি করে দিনে ৩ বেলা     2s101 → ২ চামচ করে দিনে ২ বেলা
- *             1/2s001 → ½ চামচ করে দিনে ১ বেলা    5ml → ৫ মিলি      1s → ১ চামচ
+ *             1/4s111 → ১/৪ চামচ করে দিনে ৩ বেলা  1/2ml101 → ১/২ মিলি করে দিনে ২ বেলা
+ *             5ml → ৫ মিলি      1s → ১ চামচ      1/2s → ১/২ চামচ
  *             111 → ১+১+১   101 → ১+০+১   001 → ০+০+১   (tablets: the pattern alone)
  *   Duration  10d → ১০ দিন    2w → ২ সপ্তাহ    1m → ১ মাস
  *
@@ -12,11 +13,9 @@
  */
 
 const BN = "০১২৩৪৫৬৭৮৯";
-const FRACTIONS: Record<string, string> = { "1/2": "½", "1/4": "¼", "3/4": "¾", "1/3": "⅓", "2/3": "⅔" };
 
-/** English digits → Bangla digits ("1.5" → "১.৫", "1/2" → "½"). */
+/** English digits → Bangla digits ("1.5" → "১.৫", "1/4" → "১/৪"). */
 export function bnNum(n: string): string {
-  if (FRACTIONS[n]) return FRACTIONS[n];
   return n.replace(/[0-9]/g, (d) => BN[Number(d)]);
 }
 
