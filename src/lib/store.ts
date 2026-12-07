@@ -1,7 +1,6 @@
 import "server-only";
 import { Table, newId } from "./sheets";
 import { STARTER, type Category } from "./catalog";
-import { STARTER_MEDICINES } from "./starter-medicines";
 import type { RxItemStored } from "./rx-types";
 import { isoDay } from "./format";
 
@@ -153,10 +152,10 @@ export function ensureSetup(): Promise<void> {
   if (!setupDone) {
     setupDone = (async () => {
       const now = new Date();
-      const [users, hospital, meds, favs] = await Promise.all([
+      // The medicine formulary (~21k rows, slow to read) is not loaded here, so pages don't wait for it.
+      const [users, hospital, favs] = await Promise.all([
         T.users.all(),
         T.hospital.all(),
-        T.medicines.all(),
         T.favourites.all(),
         T.patients.all(),
         T.prescriptions.all(),
@@ -176,13 +175,6 @@ export function ensureSetup(): Promise<void> {
           id: "1", name: "Hospital Name", nameBn: null, tagline: null, address: null, phone: null,
           email: null, website: null, footer: "Please bring this prescription on your next visit.", updatedAt: now,
         });
-      }
-      if (meds.length === 0) {
-        await T.medicines.insert(
-          ...STARTER_MEDICINES.map(([form, brand, strength, generic, manufacturer]) => ({
-            id: newId(), form, brand, strength, generic, manufacturer, active: true, createdAt: now,
-          })),
-        );
       }
       // Starter phrases for any category that has no shared list yet (new categories get filled on upgrade).
       const sharedCats = new Set(favs.filter((f) => !f.doctorId).map((f) => f.category));
