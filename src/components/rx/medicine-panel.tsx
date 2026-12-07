@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { addFavourite } from "@/app/actions/rx";
 import clsx from "clsx";
 import { Search, Trash2, ArrowUp, ArrowDown, Repeat, Plus, Pill, Eraser, X } from "lucide-react";
 import { emptyLine, type DoseLine, type MedicineHit, type RxItem } from "@/lib/rx-types";
@@ -17,12 +18,23 @@ const key = () => Math.random().toString(36).slice(2, 10);
 export function MedicinePanel({
   items,
   onChange,
-  lists,
+  lists: baseLists,
 }: {
   items: RxItem[];
   onChange: (items: RxItem[]) => void;
   lists: Lists;
 }) {
+  // Dosage text saved from this page, so it is suggested straight away (see saveNewDosage).
+  const [added, setAdded] = useState<Lists>({ doses: [], durations: [], instructions: [], others: [] });
+  const lists = useMemo<Lists>(
+    () => ({
+      doses: [...baseLists.doses, ...added.doses],
+      durations: [...baseLists.durations, ...added.durations],
+      instructions: [...baseLists.instructions, ...added.instructions],
+      others: [...baseLists.others, ...added.others],
+    }),
+    [baseLists, added],
+  );
   const [q, setQ] = useState("");
   const [results, setResults] = useState<MedicineHit[]>([]);
   const [open, setOpen] = useState(false);
@@ -87,11 +99,30 @@ export function MedicinePanel({
     }
     const line = { ...entry, dose: expandLastWord(entry.dose).trim(), duration: expandLastWord(entry.duration).trim(), others: expandLastWord(entry.others).trim() };
     onChange([...items, { key: key(), ...med, lines: [line] }]);
+    saveNewDosage(line);
     setSelected(null);
     setQ("");
     setResults([]);
     setEntry(emptyLine());
     searchRef.current?.focus();
+  }
+
+  /** New dose / duration / instruction / others text goes into the doctor's pick lists right away. */
+  function saveNewDosage(line: DoseLine) {
+    const fields = [
+      ["doses", "dose", line.dose],
+      ["durations", "duration", line.duration],
+      ["instructions", "instruction", line.instruction],
+      ["others", "others", line.others],
+    ] as const;
+    const fresh = fields.filter(([k, , t]) => t && !lists[k].some((x) => x.toLowerCase() === t.toLowerCase()));
+    if (!fresh.length) return;
+    setAdded((a) => {
+      const next = { ...a };
+      for (const [k, , t] of fresh) next[k] = [...next[k], t];
+      return next;
+    });
+    for (const [, category, t] of fresh) addFavourite(category, t).catch(() => {});
   }
 
   function update(i: number, patch: Partial<RxItem>) {
@@ -192,22 +223,22 @@ export function MedicinePanel({
         <div className="mt-2.5 grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto]">
           <label className="block">
             <span className="label">Dose</span>
-            <ComboInput ref={doseRef} label="Dose" value={entry.dose} onChange={(v) => setEntry((e) => ({ ...e, dose: v }))} options={lists.doses} placeholder="1+0+1 · 1ml111" shortcuts onEnter={() => durationRef.current?.focus()} inputProps={{ className: "input input-sm pr-7 font-medium" }} />
+            <ComboInput ref={doseRef} label="Dose" value={entry.dose} onChange={(v) => setEntry((e) => ({ ...e, dose: v }))} options={lists.doses} placeholder="1+0+1 · 1ml111" shortcuts onEnter={commit} inputProps={{ className: "input input-sm pr-7 font-medium" }} />
           </label>
           <label className="block">
             <span className="label">Duration</span>
-            <ComboInput ref={durationRef} label="Duration" value={entry.duration} onChange={(v) => setEntry((e) => ({ ...e, duration: v }))} options={lists.durations} placeholder="7 days · 10d" shortcuts onEnter={() => instructionRef.current?.focus()} />
+            <ComboInput ref={durationRef} label="Duration" value={entry.duration} onChange={(v) => setEntry((e) => ({ ...e, duration: v }))} options={lists.durations} placeholder="7 days · 10d" shortcuts onEnter={commit} />
           </label>
           <label className="block">
             <span className="label">Instruction</span>
-            <ComboInput ref={instructionRef} label="Instruction" value={entry.instruction} onChange={(v) => setEntry((e) => ({ ...e, instruction: v }))} options={lists.instructions} placeholder="খাবার পরে" onEnter={() => othersRef.current?.focus()} />
+            <ComboInput ref={instructionRef} label="Instruction" value={entry.instruction} onChange={(v) => setEntry((e) => ({ ...e, instruction: v }))} options={lists.instructions} placeholder="খাবার পরে" onEnter={commit} />
           </label>
           <label className="block">
             <span className="label">Others</span>
             <ComboInput ref={othersRef} label="Others" value={entry.others} onChange={(v) => setEntry((e) => ({ ...e, others: v }))} options={lists.others} placeholder="Continue" shortcuts onEnter={commit} />
           </label>
           <div className="col-span-2 flex gap-1.5 sm:col-span-1">
-            <button type="button" onClick={commit} className="btn btn-primary btn-sm h-8 flex-1" title="Add this medicine with its dosage to the prescription (Enter in Others)">
+            <button type="button" onClick={commit} className="btn btn-primary btn-sm h-8 flex-1" title="Add this medicine with its dosage to the prescription (Enter in any dosage box; Tab moves between boxes)">
               <Plus className="size-3.5" /> Add
             </button>
             <button type="button" onClick={() => setEntry(emptyLine())} className="btn btn-secondary btn-sm h-8 px-2" title="Clear dose, duration, instruction & others">
