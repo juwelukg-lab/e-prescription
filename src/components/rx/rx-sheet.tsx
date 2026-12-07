@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { FracText } from "@/components/frac-text";
 import { ageText, bmi, fmtDate } from "@/lib/format";
 import { lineText, type DoseLine, type GeneralExam, type History, type Vitals } from "@/lib/rx-types";
 
@@ -212,7 +213,7 @@ export function RxSheet({ rx, hospital, doctor, patient }: { rx: SheetRx; hospit
                   {(i.lines ?? []).map((l, n) => (
                     <p key={n} className="font-bn text-[13px] text-slate-800">
                       {(i.lines?.length ?? 0) > 1 && <span className="text-slate-400">{n === 0 ? "" : "→ "}</span>}
-                      {lineText(l)}
+                      <FracText text={lineText(l)} />
                     </p>
                   ))}
                   {i.note && <p className="text-[11px] text-slate-500 italic">{i.note}</p>}

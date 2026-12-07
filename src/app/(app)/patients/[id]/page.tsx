@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
 import { ageText, fmtDate, fmtDateTime, medLabel } from "@/lib/format";
 import { lineText, type History } from "@/lib/rx-types";
+import { FracText } from "@/components/frac-text";
 import { EditPatientButton } from "./edit-button";
 import { FilePlus2, Phone, MapPin, Droplet, User, CalendarDays, AlertTriangle } from "lucide-react";
 
@@ -123,7 +124,7 @@ export default async function PatientPage({ params }: PageProps<"/patients/[id]"
                         {r.items.map((i) => (
                           <li key={i.id}>
                             <span className="font-medium">{medLabel(i)}</span>{" "}
-                            <span className="text-slate-500">{(i.lines ?? []).map(lineText).join("; ")}</span>
+                            <span className="text-slate-500"><FracText text={(i.lines ?? []).map(lineText).join("; ")} /></span>
                           </li>
                         ))}
                       </ul>

@@ -22,6 +22,7 @@ import {
 import { PhraseField } from "./phrase-field";
 import { PatientPicker } from "./patient-picker";
 import { MedicinePanel } from "./medicine-panel";
+import { FracText } from "@/components/frac-text";
 import { emptyDraft, emptyLine, lineText, type DoseLine, type PatientSummary, type RxDraft, type RxItem, type TemplateData, type History } from "@/lib/rx-types";
 import type { Category } from "@/lib/catalog";
 import { bmi, fmtDate, isoDay, medLabel } from "@/lib/format";
@@ -654,7 +655,7 @@ function PreviousVisits({
               <ul className="mt-2 space-y-0.5 text-[13px] text-slate-700">
                 {r.items.map((i) => (
                   <li key={i.id}>
-                    • {medLabel(i)} <span className="text-slate-500">— {i.lines.map(lineText).join("; ")}</span>
+                    • {medLabel(i)} <span className="text-slate-500">— <FracText text={i.lines.map(lineText).join("; ")} /></span>
                   </li>
                 ))}
               </ul>
