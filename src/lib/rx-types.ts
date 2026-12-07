@@ -30,6 +30,16 @@ export type History = {
   lmp?: string; // yyyy-mm-dd
 };
 
+/** One dosage line. A medicine can have several, e.g. a tapering course. */
+export type DoseLine = {
+  dose: string;
+  duration: string;
+  instruction: string;
+  others: string;
+};
+
+export const emptyLine = (): DoseLine => ({ dose: "", duration: "", instruction: "", others: "" });
+
 export type RxItem = {
   key: string;
   medicineId?: string | null;
@@ -37,11 +47,21 @@ export type RxItem = {
   brand: string;
   generic?: string | null;
   strength?: string | null;
-  dose?: string;
-  duration?: string;
-  instruction?: string;
+  lines: DoseLine[];
   note?: string;
 };
+
+/** Dosage lines of a stored item; older records kept a single dose/duration/instruction. */
+export function linesOf(i: { lines?: DoseLine[] | null; dose?: string | null; duration?: string | null; instruction?: string | null }): DoseLine[] {
+  if (i.lines?.length) return i.lines;
+  if (i.dose || i.duration || i.instruction) {
+    return [{ dose: i.dose ?? "", duration: i.duration ?? "", instruction: i.instruction ?? "", others: "" }];
+  }
+  return [];
+}
+
+/** "1+0+1 — খাবার পরে — 7 days — others" for display/printing. */
+export const lineText = (l: DoseLine) => [l.dose, l.instruction, l.duration, l.others].map((s) => s?.trim()).filter(Boolean).join("  —  ");
 
 export type RxDraft = {
   id?: string;
@@ -122,8 +142,10 @@ export type RxItemStored = {
   brand: string;
   generic: string | null;
   strength: string | null;
-  dose: string | null;
-  duration: string | null;
-  instruction: string | null;
+  lines: DoseLine[] | null;
+  /** Legacy single-line fields (records saved before multi-line dosing). */
+  dose?: string | null;
+  duration?: string | null;
+  instruction?: string | null;
   note: string | null;
 };

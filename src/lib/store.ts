@@ -184,9 +184,12 @@ export function ensureSetup(): Promise<void> {
           })),
         );
       }
-      if (!favs.some((f) => !f.doctorId)) {
+      // Starter phrases for any category that has no shared list yet (new categories get filled on upgrade).
+      const sharedCats = new Set(favs.filter((f) => !f.doctorId).map((f) => f.category));
+      const missing = (Object.entries(STARTER) as [Category, string[]][]).filter(([category]) => !sharedCats.has(category));
+      if (missing.length) {
         await T.favourites.insert(
-          ...(Object.entries(STARTER) as [Category, string[]][]).flatMap(([category, list]) =>
+          ...missing.flatMap(([category, list]) =>
             list.map((text) => ({ id: newId(), doctorId: null, category, text, useCount: 0, pinned: false, createdAt: now })),
           ),
         );

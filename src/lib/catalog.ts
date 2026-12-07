@@ -15,6 +15,7 @@ export const CATEGORIES = {
   dose: "Dose",
   duration: "Duration",
   instruction: "Instruction",
+  others: "Others (dosage)",
   followup: "Follow-up Note",
 } as const;
 
@@ -106,6 +107,20 @@ export const STARTER: Record<Category, string[]> = {
   dose: ["1+0+1", "1+1+1", "0+0+1", "1+0+0", "0+1+0", "1+1+1+1", "½+0+½", "১+০+১", "১+১+১", "০+০+১", "১+০+০", "2 puffs 1+0+1", "1 tsf 1+1+1", "Apply locally 1+0+1", "SOS"],
   duration: ["3 days", "5 days", "7 days", "10 days", "14 days", "1 month", "2 months", "3 months", "Continue", "৫ দিন", "৭ দিন", "১০ দিন", "১ মাস", "চলবে"],
   instruction: ["After meal", "Before meal", "Empty stomach", "At bedtime", "খাবার পরে", "খাবার আগে", "খালি পেটে", "ঘুমানোর আগে", "জ্বর হলে", "ব্যথা হলে"],
+  others: [
+    "Continue",
+    "If needed (SOS)",
+    "Then stop",
+    "Then 1+0+0 for 7 days",
+    "Shake well before use",
+    "Mix with half glass of water",
+    "1 sachet in 500 ml water",
+    "Chew before swallowing",
+    "চলবে",
+    "প্রয়োজনে",
+    "তারপর বন্ধ",
+    "আধা গ্লাস পানিতে মিশিয়ে",
+  ],
   followup: ["Report with investigations", "Follow up after 7 days", "Follow up after 1 month", "If needed", "৭ দিন পর আসবেন", "রিপোর্ট সহ দেখা করবেন"],
 };
 

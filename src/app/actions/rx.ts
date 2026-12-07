@@ -48,9 +48,16 @@ const Draft = z.object({
         brand: z.string().trim().min(1).max(200),
         generic: z.string().max(200).nullish(),
         strength: z.string().max(100).nullish(),
-        dose: z.string().max(100).optional(),
-        duration: z.string().max(100).optional(),
-        instruction: z.string().max(200).optional(),
+        lines: z
+          .array(
+            z.object({
+              dose: z.string().trim().max(100),
+              duration: z.string().trim().max(100),
+              instruction: z.string().trim().max(200),
+              others: z.string().trim().max(200),
+            }),
+          )
+          .max(10),
         note: z.string().max(300).optional(),
       }),
     )
@@ -78,9 +85,10 @@ async function learn(doctorId: string, d: z.infer<typeof Draft>) {
     ["investigation", d.investigations],
     ["diagnosis", d.diagnosis],
     ["advice", d.advice],
-    ["dose", d.items.map((i) => i.dose ?? "")],
-    ["duration", d.items.map((i) => i.duration ?? "")],
-    ["instruction", d.items.map((i) => i.instruction ?? "")],
+    ["dose", d.items.flatMap((i) => i.lines.map((l) => l.dose))],
+    ["duration", d.items.flatMap((i) => i.lines.map((l) => l.duration))],
+    ["instruction", d.items.flatMap((i) => i.lines.map((l) => l.instruction))],
+    ["others", d.items.flatMap((i) => i.lines.map((l) => l.others))],
     ["followup", [d.followUpNote]],
   ];
   const mine = new Map(
@@ -141,9 +149,8 @@ export async function savePrescription(draft: RxDraft): Promise<SaveResult> {
       brand: i.brand,
       generic: i.generic || null,
       strength: i.strength || null,
-      dose: i.dose || null,
-      duration: i.duration || null,
-      instruction: i.instruction || null,
+      // Drop blank dosage lines; keep at most what was entered.
+      lines: i.lines.filter((l) => l.dose || l.duration || l.instruction || l.others),
       note: i.note || null,
     })),
     followUpDate: d.followUpDate ? new Date(d.followUpDate + "T00:00:00") : null,

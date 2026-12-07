@@ -22,7 +22,7 @@ import {
 import { PhraseField } from "./phrase-field";
 import { PatientPicker } from "./patient-picker";
 import { MedicinePanel } from "./medicine-panel";
-import { emptyDraft, type PatientSummary, type RxDraft, type RxItem, type TemplateData, type History } from "@/lib/rx-types";
+import { emptyDraft, emptyLine, lineText, type DoseLine, type PatientSummary, type RxDraft, type RxItem, type TemplateData, type History } from "@/lib/rx-types";
 import type { Category } from "@/lib/catalog";
 import { bmi, fmtDate, isoDay, medLabel } from "@/lib/format";
 import { savePrescription, saveTemplate, getTemplate } from "@/app/actions/rx";
@@ -323,9 +323,7 @@ export function RxWorkspace({
               <MedicinePanel
                 items={draft.items}
                 onChange={(items) => set("items", items)}
-                doses={favourites.dose}
-                durations={favourites.duration}
-                instructions={favourites.instruction}
+                lists={{ doses: favourites.dose, durations: favourites.duration, instructions: favourites.instruction, others: favourites.others }}
               />
             </div>
           </section>
@@ -590,7 +588,7 @@ type PastRx = {
   history: Partial<History>;
   investigations: string[];
   advice: string[];
-  items: { id: string; form: string | null; brand: string; generic: string | null; strength: string | null; dose: string | null; duration: string | null; instruction: string | null; medicineId: string | null }[];
+  items: { id: string; form: string | null; brand: string; generic: string | null; strength: string | null; lines: DoseLine[]; medicineId: string | null }[];
 };
 
 function PreviousVisits({
@@ -643,9 +641,7 @@ function PreviousVisits({
                         brand: i.brand,
                         generic: i.generic,
                         strength: i.strength,
-                        dose: i.dose ?? "",
-                        duration: i.duration ?? "",
-                        instruction: i.instruction ?? "",
+                        lines: i.lines.length ? i.lines.map((l) => ({ ...l })) : [emptyLine()],
                       })),
                       { diagnosis: r.diagnosis, history: r.history },
                     )
@@ -658,7 +654,7 @@ function PreviousVisits({
               <ul className="mt-2 space-y-0.5 text-[13px] text-slate-700">
                 {r.items.map((i) => (
                   <li key={i.id}>
-                    • {medLabel(i)} <span className="text-slate-500">— {[i.dose, i.duration, i.instruction].filter(Boolean).join(" · ")}</span>
+                    • {medLabel(i)} <span className="text-slate-500">— {i.lines.map(lineText).join("; ")}</span>
                   </li>
                 ))}
               </ul>

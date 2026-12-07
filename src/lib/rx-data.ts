@@ -1,7 +1,7 @@
 import "server-only";
 import { T, type Patient, type Prescription, type User } from "./store";
 import { CATEGORIES, type Category } from "./catalog";
-import { emptyDraft, emptyHistory, type History, type PatientSummary, type RxDraft } from "./rx-types";
+import { emptyDraft, emptyHistory, emptyLine, linesOf, type History, type PatientSummary, type RxDraft } from "./rx-types";
 import { isoDay } from "./format";
 
 /** Doctor's own phrases first (pinned, then most used), then the shared hospital list. */
@@ -57,7 +57,7 @@ export function normaliseRx(rx: Prescription): Prescription {
     investigations: rx.investigations ?? [],
     diagnosis: rx.diagnosis ?? [],
     advice: rx.advice ?? [],
-    items: [...(rx.items ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
+    items: [...(rx.items ?? [])].sort((a, b) => a.sortOrder - b.sortOrder).map((i) => ({ ...i, lines: linesOf(i) })),
   };
 }
 
@@ -80,9 +80,7 @@ export function rxToDraft(rx: Prescription, mode: "edit" | "followup"): RxDraft 
     brand: i.brand,
     generic: i.generic,
     strength: i.strength,
-    dose: i.dose ?? "",
-    duration: i.duration ?? "",
-    instruction: i.instruction ?? "",
+    lines: linesOf(i).length ? linesOf(i) : [emptyLine()],
     note: i.note ?? "",
   }));
 

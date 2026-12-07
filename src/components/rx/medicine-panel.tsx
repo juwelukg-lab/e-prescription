@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Search, Trash2, ArrowUp, ArrowDown, Repeat, Plus, Pill, Eraser } from "lucide-react";
-import type { MedicineHit, RxItem } from "@/lib/rx-types";
+import { Search, Trash2, ArrowUp, ArrowDown, Repeat, Plus, Pill, Eraser, X } from "lucide-react";
+import { emptyLine, type DoseLine, type MedicineHit, type RxItem } from "@/lib/rx-types";
+import { ComboInput } from "./combo-input";
+
+type Lists = { doses: string[]; durations: string[]; instructions: string[]; others: string[] };
 import { MED_FORMS } from "@/lib/catalog";
 
 const key = () => Math.random().toString(36).slice(2, 10);
@@ -11,15 +14,11 @@ const key = () => Math.random().toString(36).slice(2, 10);
 export function MedicinePanel({
   items,
   onChange,
-  doses,
-  durations,
-  instructions,
+  lists,
 }: {
   items: RxItem[];
   onChange: (items: RxItem[]) => void;
-  doses: string[];
-  durations: string[];
-  instructions: string[];
+  lists: Lists;
 }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<MedicineHit[]>([]);
@@ -64,7 +63,7 @@ export function MedicinePanel({
     const k = key();
     onChange([
       ...items,
-      { key: k, medicineId: m.id, form: m.form, brand: m.brand, generic: m.generic, strength: m.strength, dose: "", duration: "", instruction: "" },
+      { key: k, medicineId: m.id, form: m.form, brand: m.brand, generic: m.generic, strength: m.strength, lines: [emptyLine()] },
     ]);
     setQ("");
     setResults([]);
@@ -77,7 +76,7 @@ export function MedicinePanel({
     const form = MED_FORMS.find((f) => raw.toLowerCase().startsWith(f.toLowerCase().replace(".", "")));
     const brand = form ? raw.slice(form.replace(".", "").length).replace(/^\.?\s*/, "") : raw;
     const k = key();
-    onChange([...items, { key: k, form: form ?? "Tab.", brand: brand || raw, dose: "", duration: "", instruction: "" }]);
+    onChange([...items, { key: k, form: form ?? "Tab.", brand: brand || raw, lines: [emptyLine()] }]);
     setQ("");
     focusKey.current = k;
   }
@@ -167,9 +166,6 @@ export function MedicinePanel({
       </div>
       {dupe && <p className="mt-2 rounded-md bg-amber-50 px-3 py-1.5 text-xs text-amber-800">{dupe}</p>}
 
-      <datalist id="dl-dose">{doses.map((d) => <option key={d} value={d} />)}</datalist>
-      <datalist id="dl-duration">{durations.map((d) => <option key={d} value={d} />)}</datalist>
-      <datalist id="dl-instruction">{instructions.map((d) => <option key={d} value={d} />)}</datalist>
 
       {items.length === 0 ? (
         <div className="mt-3 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 py-10 text-center">
@@ -178,13 +174,21 @@ export function MedicinePanel({
           <p className="text-xs text-slate-400">Search above, or load a template.</p>
         </div>
       ) : (
-        <ol className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
+        <>
+        <div className="mt-3 mr-9 ml-11 hidden grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)] gap-2 px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase sm:grid">
+          <span>Dose</span>
+          <span>Duration</span>
+          <span>Instruction</span>
+          <span>Others</span>
+        </div>
+        <ol className="mt-1 divide-y divide-slate-100 rounded-xl border border-slate-200">
           {items.map((it, i) => (
             <MedRow
               key={it.key}
               index={i}
               item={it}
               last={i === items.length - 1}
+              lists={lists}
               onUpdate={(p) => update(i, p)}
               onRemove={() => onChange(items.filter((_, j) => j !== i))}
               onMove={(d) => move(i, d)}
@@ -192,6 +196,7 @@ export function MedicinePanel({
             />
           ))}
         </ol>
+        </>
       )}
     </div>
   );
@@ -201,6 +206,7 @@ function MedRow({
   index,
   item,
   last,
+  lists,
   onUpdate,
   onRemove,
   onMove,
@@ -209,6 +215,7 @@ function MedRow({
   index: number;
   item: RxItem;
   last: boolean;
+  lists: Lists;
   onUpdate: (p: Partial<RxItem>) => void;
   onRemove: () => void;
   onMove: (d: -1 | 1) => void;
@@ -226,18 +233,31 @@ function MedRow({
     setAlts(r.ok ? await r.json() : []);
   }
 
-  const enterNext = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const row = (e.target as HTMLElement).closest("li");
-    const inputs = Array.from(row?.querySelectorAll<HTMLInputElement>("input[data-cell]") ?? []);
-    const idx = inputs.indexOf(e.target as HTMLInputElement);
+  const rowRef = useRef<HTMLLIElement>(null);
+  const lines = item.lines.length ? item.lines : [emptyLine()];
+
+  /** Enter moves to the next dosage field of this medicine, then to the medicine search. */
+  function focusNext(from: HTMLElement | null) {
+    const inputs = Array.from(rowRef.current?.querySelectorAll<HTMLInputElement>("input[data-cell]") ?? []);
+    const idx = from ? inputs.indexOf(from as HTMLInputElement) : -1;
     if (idx >= 0 && idx < inputs.length - 1) inputs[idx + 1].focus();
     else if (last) onEnterLast();
-  };
+  }
+
+  function setLine(n: number, patch: Partial<DoseLine>) {
+    onUpdate({ lines: lines.map((l, j) => (j === n ? { ...l, ...patch } : l)) });
+  }
+
+  function addLine() {
+    onUpdate({ lines: [...lines, emptyLine()] });
+    setTimeout(() => {
+      const doses = rowRef.current?.querySelectorAll<HTMLInputElement>("input[data-line-dose]");
+      doses?.[doses.length - 1]?.focus();
+    }, 0);
+  }
 
   return (
-    <li className="group px-3 py-2.5">
+    <li ref={rowRef} className="group px-3 py-2.5">
       <div className="flex items-start gap-2">
         <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md bg-brand-50 text-xs font-semibold text-brand-700 tabular-nums">
           {index + 1}
@@ -275,9 +295,9 @@ function MedRow({
           </button>
           <button
             type="button"
-            onClick={() => onUpdate({ dose: "", duration: "", instruction: "", note: "" })}
+            onClick={() => onUpdate({ lines: [emptyLine()], note: "" })}
             className="btn btn-ghost btn-sm px-1.5"
-            title="Clear dose, duration & instruction"
+            title="Clear dose, duration, instruction & others"
           >
             <Eraser className="size-3.5" />
           </button>
@@ -309,35 +329,69 @@ function MedRow({
         </div>
       )}
 
-      <div className="mt-2 ml-8 grid grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)] gap-2">
-        <input
-          data-cell
-          data-dose={item.key}
-          list="dl-dose"
-          value={item.dose ?? ""}
-          onChange={(e) => onUpdate({ dose: e.target.value })}
-          onKeyDown={enterNext}
-          placeholder="Dose  e.g. 1+0+1"
-          className="input input-sm font-medium"
-        />
-        <input
-          data-cell
-          list="dl-duration"
-          value={item.duration ?? ""}
-          onChange={(e) => onUpdate({ duration: e.target.value })}
-          onKeyDown={enterNext}
-          placeholder="Duration"
-          className="input input-sm"
-        />
-        <input
-          data-cell
-          list="dl-instruction"
-          value={item.instruction ?? ""}
-          onChange={(e) => onUpdate({ instruction: e.target.value })}
-          onKeyDown={enterNext}
-          placeholder="Instruction  e.g. খাবার পরে"
-          className="input input-sm"
-        />
+      <div className="mt-2 ml-8 space-y-1.5">
+        {lines.map((l, n) => (
+          <div key={n} className="flex items-start gap-1.5">
+            <div className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
+              <ComboInput
+                label="Dose"
+                value={l.dose}
+                onChange={(v) => setLine(n, { dose: v })}
+                options={lists.doses}
+                placeholder="Dose  1+0+1"
+                onEnter={() => focusNext(document.activeElement as HTMLElement)}
+                inputProps={{ "data-cell": true, "data-line-dose": true, ...(n === 0 ? { "data-dose": item.key } : {}), className: "input input-sm pr-7 font-medium" }}
+              />
+              <ComboInput
+                label="Duration"
+                value={l.duration}
+                onChange={(v) => setLine(n, { duration: v })}
+                options={lists.durations}
+                placeholder="Duration"
+                onEnter={() => focusNext(document.activeElement as HTMLElement)}
+                inputProps={{ "data-cell": true }}
+              />
+              <ComboInput
+                label="Instruction"
+                value={l.instruction}
+                onChange={(v) => setLine(n, { instruction: v })}
+                options={lists.instructions}
+                placeholder="Instruction  খাবার পরে"
+                onEnter={() => focusNext(document.activeElement as HTMLElement)}
+                inputProps={{ "data-cell": true }}
+              />
+              <ComboInput
+                label="Others"
+                value={l.others}
+                onChange={(v) => setLine(n, { others: v })}
+                options={lists.others}
+                placeholder="Others"
+                onEnter={() => focusNext(document.activeElement as HTMLElement)}
+                inputProps={{ "data-cell": true }}
+              />
+            </div>
+            {lines.length > 1 ? (
+              <button
+                type="button"
+                onClick={() => onUpdate({ lines: lines.filter((_, j) => j !== n) })}
+                className="btn btn-ghost btn-sm mt-0.5 size-7 shrink-0 px-0 hover:text-rose-600"
+                title="Remove this dosage line"
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : (
+              <span className="w-7 shrink-0" />
+            )}
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={addLine}
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-brand-700 hover:bg-brand-50"
+          title="Add another dosage line, e.g. a tapering course"
+        >
+          <Plus className="size-3" /> Add dosage line
+        </button>
       </div>
     </li>
   );

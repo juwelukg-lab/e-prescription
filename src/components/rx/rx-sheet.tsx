@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ageText, bmi, fmtDate } from "@/lib/format";
-import type { GeneralExam, History, Vitals } from "@/lib/rx-types";
+import { lineText, type DoseLine, type GeneralExam, type History, type Vitals } from "@/lib/rx-types";
 
 type Hospital = {
   name: string;
@@ -52,7 +52,7 @@ export type SheetRx = {
   followUpDate: Date | null;
   followUpNote: string | null;
   referral: string | null;
-  items: { id: string; form: string | null; brand: string; generic: string | null; strength: string | null; dose: string | null; duration: string | null; instruction: string | null; note: string | null }[];
+  items: { id: string; form: string | null; brand: string; generic: string | null; strength: string | null; lines: DoseLine[] | null; note: string | null }[];
 };
 
 const GENERAL_LABELS: Record<keyof GeneralExam, string> = {
@@ -209,11 +209,12 @@ export function RxSheet({ rx, hospital, doctor, patient }: { rx: SheetRx; hospit
                     <b className="font-bold">{i.brand}</b> <span>{i.strength}</span>
                     {i.generic && <span className="ml-1.5 text-[10.5px] text-slate-500">({i.generic})</span>}
                   </p>
-                  {(i.dose || i.instruction || i.duration) && (
-                    <p className="font-bn text-[13px] text-slate-800">
-                      {[i.dose, i.instruction, i.duration].filter(Boolean).join("  —  ")}
+                  {(i.lines ?? []).map((l, n) => (
+                    <p key={n} className="font-bn text-[13px] text-slate-800">
+                      {(i.lines?.length ?? 0) > 1 && <span className="text-slate-400">{n === 0 ? "" : "→ "}</span>}
+                      {lineText(l)}
                     </p>
-                  )}
+                  ))}
                   {i.note && <p className="text-[11px] text-slate-500 italic">{i.note}</p>}
                 </div>
               </li>
