@@ -4,7 +4,7 @@
  *
  *   Dose      1ml111 → ১ মিলি করে দিনে ৩ বেলা     2s101 → ২ চামচ করে দিনে ২ বেলা
  *             1/2s001 → ½ চামচ করে দিনে ১ বেলা    5ml → ৫ মিলি      1s → ১ চামচ
- *             111 → দিনে ৩ বেলা   101 → দিনে ২ বেলা   001 → দিনে ১ বেলা
+ *             111 → ১+১+১   101 → ১+০+১   001 → ০+০+১   (tablets: the pattern alone)
  *   Duration  10d → ১০ দিন    2w → ২ সপ্তাহ    1m → ১ মাস
  *
  * In a pattern such as 101 each 1 is one dose of the day, so the count of 1s is the times a day.
@@ -43,9 +43,9 @@ export function expandShortcut(word: string): string | null {
     const times = timesADay(m[3]);
     return times ? `${amount} করে ${times}` : amount;
   }
-  // daily pattern alone: 111, 101, 001
-  m = w.match(/^([01]{3,4})$/);
-  if (m) return timesADay(m[1]);
+  // daily pattern alone (tablets): 111 → ১+১+১, 101 → ১+০+১, 202 → ২+০+২
+  m = w.match(/^([0-2]{3,4})$/);
+  if (m && /[12]/.test(m[1])) return [...m[1]].map(bnNum).join("+");
   // duration: 10d, 2w, 1m
   m = w.match(new RegExp(`^${num}(d|w|m)$`));
   if (m) return `${bnNum(m[1])} ${PERIODS[m[2]]}`;
