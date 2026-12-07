@@ -74,6 +74,8 @@ export const ComboInput = forwardRef<HTMLInputElement, Props>(function ComboInpu
     return true;
   }
 
+  const finishedByEnter = useRef(false);
+
   /** Enter / leaving the field: expand a shortcut left at the end and drop the trailing space. */
   function finish() {
     if (!shortcuts) return;
@@ -102,6 +104,8 @@ export const ComboInput = forwardRef<HTMLInputElement, Props>(function ComboInpu
       if (visible && hi >= 0 && list[hi]) pick(list[hi]);
       else {
         finish();
+        // onEnter may clear this field and move focus; the blur that follows must not write the old value back.
+        finishedByEnter.current = true;
         setOpen(false);
         onEnter?.();
       }
@@ -126,6 +130,7 @@ export const ComboInput = forwardRef<HTMLInputElement, Props>(function ComboInpu
         autoComplete="off"
         className="input input-sm pr-7"
         onChange={(e) => {
+          finishedByEnter.current = false;
           onChange(e.target.value);
           setShowAll(false);
           setOpen(true);
@@ -133,7 +138,8 @@ export const ComboInput = forwardRef<HTMLInputElement, Props>(function ComboInpu
         }}
         onFocus={() => clearTimeout(closeTimer.current)}
         onBlur={() => {
-          finish();
+          if (finishedByEnter.current) finishedByEnter.current = false;
+          else finish();
           closeTimer.current = setTimeout(() => setOpen(false), 120);
         }}
         onKeyDown={onKeyDown}
