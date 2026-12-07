@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useId, useMemo, useRef, useState } from "react";
+import { forwardRef, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ChevronDown } from "lucide-react";
 import { expandLastWord, expandShortcut } from "@/lib/dose-shortcuts";
@@ -50,6 +50,15 @@ export const ComboInput = forwardRef<HTMLInputElement, Props>(function ComboInpu
     setHi(-1);
   }
 
+  const pendingCaret = useRef<{ input: HTMLInputElement; at: number } | null>(null);
+  useLayoutEffect(() => {
+    const p = pendingCaret.current;
+    if (p) {
+      pendingCaret.current = null;
+      p.input.setSelectionRange(p.at, p.at);
+    }
+  }, [value]);
+
   /** Space after a shortcut word: replace the word before the caret with its Bangla text. */
   function expandAtCaret(input: HTMLInputElement): boolean {
     const caret = input.selectionStart ?? value.length;
@@ -60,7 +69,8 @@ export const ComboInput = forwardRef<HTMLInputElement, Props>(function ComboInpu
     if (!word || !exp) return false;
     const head = before.slice(0, -word.length) + exp + " ";
     onChange(head + value.slice(caret));
-    requestAnimationFrame(() => input.setSelectionRange(head.length, head.length));
+    // Place the caret when the new value is rendered (before the next key), not a frame later.
+    pendingCaret.current = { input, at: head.length };
     return true;
   }
 
