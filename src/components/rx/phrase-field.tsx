@@ -20,6 +20,12 @@ type Props = {
 };
 
 /**
+ * Phrases saved from this page, per list. Kept outside the component so they are still
+ * suggested after the field remounts (e.g. switching History tabs) until the page reloads.
+ */
+const savedThisSession = new Map<Category, string[]>();
+
+/**
  * Chip list with typeahead. Enter adds the highlighted suggestion or the typed text.
  * Click a chip to edit it; drag the grip to reorder.
  */
@@ -32,7 +38,7 @@ export function PhraseField({ label, values, onChange, suggestions, placeholder,
   const inputRef = useRef<HTMLInputElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const listId = useId();
-  const [saved, setSaved] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string[]>(() => (saveTo && savedThisSession.get(saveTo.category)) || []);
   const [note, setNote] = useState<string | null>(null);
   const noteTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -70,7 +76,9 @@ export function PhraseField({ label, values, onChange, suggestions, placeholder,
     if (!lower.has(t.toLowerCase())) onChange([...values, t]);
     // New phrase typed by hand: keep it in the quick-pick list straight away (not only when the Rx is saved).
     if (saveTo && !known.has(t.toLowerCase())) {
-      setSaved((s) => [...s, t]);
+      const next = [...(savedThisSession.get(saveTo.category) ?? []), t];
+      savedThisSession.set(saveTo.category, next);
+      setSaved(next);
       setNote(`Saved to ${saveTo.label} list`);
       clearTimeout(noteTimer.current);
       noteTimer.current = setTimeout(() => setNote(null), 2500);

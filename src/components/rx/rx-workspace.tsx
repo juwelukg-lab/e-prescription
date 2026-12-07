@@ -24,7 +24,7 @@ import { PatientPicker } from "./patient-picker";
 import { MedicinePanel } from "./medicine-panel";
 import { FracText } from "@/components/frac-text";
 import { emptyDraft, emptyLine, lineText, type DoseLine, type PatientSummary, type RxDraft, type RxItem, type TemplateData, type History } from "@/lib/rx-types";
-import type { Category } from "@/lib/catalog";
+import { CATEGORIES, type Category } from "@/lib/catalog";
 import { bmi, fmtDate, isoDay, medLabel } from "@/lib/format";
 import { savePrescription, saveTemplate, getTemplate } from "@/app/actions/rx";
 
@@ -252,7 +252,7 @@ export function RxWorkspace({
         {/* Left: clinical */}
         <div className="space-y-4">
           <Section icon={ClipboardList} title="Chief complaints">
-            <PhraseField label="C/C" values={draft.complaints} onChange={(x) => set("complaints", x)} suggestions={favourites.complaint} placeholder="e.g. Fever for 3 days" numbered />
+            <PhraseField label="C/C" values={draft.complaints} onChange={(x) => set("complaints", x)} suggestions={favourites.complaint} saveTo={{ category: "complaint", label: "Chief Complaints" }} placeholder="e.g. Fever for 3 days" numbered />
           </Section>
 
           <HistorySection draft={draft} setHist={setHist} favourites={favourites} setLmp={(lmp) => setDraft((d) => ({ ...d, history: { ...d.history, lmp } }))} gender={patient?.gender} />
@@ -563,6 +563,7 @@ function HistorySection({
         values={draft.history[current.key]}
         onChange={(x) => setHist(current.key, x)}
         suggestions={favourites[current.cat]}
+        saveTo={{ category: current.cat, label: CATEGORIES[current.cat] }}
         tone={current.key === "allergy" ? "danger" : "default"}
       />
       {current.key === "obgyn" && (
