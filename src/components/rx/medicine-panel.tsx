@@ -7,7 +7,9 @@ import { emptyLine, type DoseLine, type MedicineHit, type RxItem } from "@/lib/r
 import { ComboInput } from "./combo-input";
 
 type Lists = { doses: string[]; durations: string[]; instructions: string[]; others: string[] };
+type Pending = { medicineId?: string; form?: string | null; brand: string; generic?: string | null; strength?: string | null; manufacturer?: string | null };
 import { MED_FORMS } from "@/lib/catalog";
+import { medLabel } from "@/lib/format";
 
 const key = () => Math.random().toString(36).slice(2, 10);
 
@@ -24,14 +26,20 @@ export function MedicinePanel({
   const [results, setResults] = useState<MedicineHit[]>([]);
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
-  const focusKey = useRef<string | null>(null);
   const [dupe, setDupe] = useState<string | null>(null);
+  /** Medicine chosen in the search box, waiting for its dosage before being added. */
+  const [selected, setSelected] = useState<Pending | null>(null);
+  const [entry, setEntry] = useState<DoseLine>(emptyLine());
   const searchRef = useRef<HTMLInputElement>(null);
+  const doseRef = useRef<HTMLInputElement>(null);
+  const durationRef = useRef<HTMLInputElement>(null);
+  const instructionRef = useRef<HTMLInputElement>(null);
+  const othersRef = useRef<HTMLInputElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     const term = q.trim();
-    if (!term) return;
+    if (!term || selected) return;
     const ctl = new AbortController();
     const t = setTimeout(() => {
       fetch(`/api/medicines?q=${encodeURIComponent(term)}`, { signal: ctl.signal })
@@ -46,39 +54,39 @@ export function MedicinePanel({
       clearTimeout(t);
       ctl.abort();
     };
-  }, [q]);
+  }, [q, selected]);
 
-  // After adding a medicine, jump straight to its dose field.
-  useEffect(() => {
-    if (!focusKey.current) return;
-    document.querySelector<HTMLInputElement>(`[data-dose="${focusKey.current}"]`)?.focus();
-    focusKey.current = null;
-  }, [items]);
-
-  function addMed(m: MedicineHit) {
-    if (items.some((i) => i.medicineId === m.id)) {
-      setDupe(`${m.brand} ${m.strength ?? ""} is already on this prescription.`);
-      setTimeout(() => setDupe(null), 2500);
-    }
-    const k = key();
-    onChange([
-      ...items,
-      { key: k, medicineId: m.id, form: m.form, brand: m.brand, generic: m.generic, strength: m.strength, lines: [emptyLine()] },
-    ]);
-    setQ("");
-    setResults([]);
-    focusKey.current = k;
+  function choose(p: Pending) {
+    setSelected(p);
+    setQ(medLabel(p));
+    setOpen(false);
+    // The entry bar is always rendered, so focus can move right away (no race with fast typing).
+    doseRef.current?.focus();
   }
 
-  function addCustom() {
-    const raw = q.trim();
-    if (!raw) return;
+  function customFromText(raw: string): Pending {
     const form = MED_FORMS.find((f) => raw.toLowerCase().startsWith(f.toLowerCase().replace(".", "")));
     const brand = form ? raw.slice(form.replace(".", "").length).replace(/^\.?\s*/, "") : raw;
-    const k = key();
-    onChange([...items, { key: k, form: form ?? "Tab.", brand: brand || raw, lines: [emptyLine()] }]);
+    return { form: form ?? "Tab.", brand: brand || raw };
+  }
+
+  /** Adds the chosen medicine with the dosage typed in the entry bar. */
+  function commit() {
+    const med = selected ?? (q.trim() ? customFromText(q.trim()) : null);
+    if (!med) {
+      searchRef.current?.focus();
+      return;
+    }
+    if (med.medicineId && items.some((i) => i.medicineId === med.medicineId)) {
+      setDupe(`${medLabel(med)} was already on this prescription — added again.`);
+      setTimeout(() => setDupe(null), 3000);
+    }
+    onChange([...items, { key: key(), ...med, lines: [{ ...entry }] }]);
+    setSelected(null);
     setQ("");
-    focusKey.current = k;
+    setResults([]);
+    setEntry(emptyLine());
+    searchRef.current?.focus();
   }
 
   function update(i: number, patch: Partial<RxItem>) {
@@ -95,83 +103,121 @@ export function MedicinePanel({
     onChange(next);
   }
 
+  const showResults = open && !!q.trim() && !selected;
+
   return (
     <div>
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-        <input
-          ref={searchRef}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => { clearTimeout(closeTimer.current); setOpen(true); }}
-          onBlur={() => { closeTimer.current = setTimeout(() => setOpen(false), 150); }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setHi((h) => Math.min(h + 1, results.length));
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setHi((h) => Math.max(h - 1, 0));
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              if (results[hi]) addMed(results[hi]);
-              else addCustom();
-            } else if (e.key === "Escape") setOpen(false);
-          }}
-          placeholder="Search medicine by brand or generic name…  (Enter to add)"
-          className="input h-10 pl-9"
-        />
-        {open && q.trim() && (
-          <div className="absolute z-40 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-            <ul className="max-h-80 overflow-auto py-1">
-              {results.map((m, i) => (
+      <div className="rounded-xl border border-brand-100 bg-brand-50/40 p-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+          <input
+            ref={searchRef}
+            value={q}
+            aria-label="Medicine"
+            onChange={(e) => {
+              setQ(e.target.value);
+              setSelected(null);
+              setOpen(true);
+            }}
+            onFocus={() => { clearTimeout(closeTimer.current); setOpen(true); }}
+            onBlur={() => { closeTimer.current = setTimeout(() => setOpen(false), 150); }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setHi((h) => Math.min(h + 1, results.length));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setHi((h) => Math.max(h - 1, 0));
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                if (selected) doseRef.current?.focus();
+                else if (results[hi]) choose(results[hi]);
+                else if (q.trim()) choose(customFromText(q.trim()));
+              } else if (e.key === "Escape") setOpen(false);
+            }}
+            placeholder="Search medicine by brand or generic name…"
+            className={clsx("input h-10 pl-9", selected && "border-brand-400 bg-white font-semibold text-brand-900")}
+          />
+          {selected && (
+            <span className="pointer-events-none absolute top-1/2 right-3 max-w-[45%] -translate-y-1/2 truncate text-xs text-slate-500">
+              {[selected.generic, selected.manufacturer].filter(Boolean).join(" · ") || "Not in medicine list"}
+            </span>
+          )}
+          {showResults && (
+            <div className="absolute z-40 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+              <ul className="max-h-80 overflow-auto py-1">
+                {results.map((m, i) => (
+                  <li
+                    key={m.id}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      choose({ medicineId: m.id, form: m.form, brand: m.brand, generic: m.generic, strength: m.strength, manufacturer: m.manufacturer });
+                    }}
+                    onMouseEnter={() => setHi(i)}
+                    className={clsx("grid cursor-pointer grid-cols-[1fr_auto] items-center gap-3 px-3 py-2", i === hi && "bg-brand-50")}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] text-slate-800">
+                        <span className="text-slate-500">{m.form} </span>
+                        <span className="font-semibold">{m.brand}</span> <span className="text-slate-600">{m.strength}</span>
+                      </p>
+                      <p className="truncate text-xs text-slate-500">{m.generic}</p>
+                    </div>
+                    <span className="max-w-40 truncate text-[11px] text-slate-400">{m.manufacturer}</span>
+                  </li>
+                ))}
                 <li
-                  key={m.id}
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    addMed(m);
+                    choose(customFromText(q.trim()));
                   }}
-                  onMouseEnter={() => setHi(i)}
-                  className={clsx("grid cursor-pointer grid-cols-[1fr_auto] items-center gap-3 px-3 py-2", i === hi && "bg-brand-50")}
+                  onMouseEnter={() => setHi(results.length)}
+                  className={clsx(
+                    "flex cursor-pointer items-center gap-2 border-t border-slate-100 px-3 py-2 text-[13px] text-brand-700",
+                    hi === results.length && "bg-brand-50",
+                  )}
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] text-slate-800">
-                      <span className="text-slate-500">{m.form} </span>
-                      <span className="font-semibold">{m.brand}</span> <span className="text-slate-600">{m.strength}</span>
-                    </p>
-                    <p className="truncate text-xs text-slate-500">{m.generic}</p>
-                  </div>
-                  <span className="max-w-40 truncate text-[11px] text-slate-400">{m.manufacturer}</span>
+                  <Plus className="size-3.5" /> Use &ldquo;{q.trim()}&rdquo; (medicine not in the list)
                 </li>
-              ))}
-              <li
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  addCustom();
-                }}
-                onMouseEnter={() => setHi(results.length)}
-                className={clsx(
-                  "flex cursor-pointer items-center gap-2 border-t border-slate-100 px-3 py-2 text-[13px] text-brand-700",
-                  hi === results.length && "bg-brand-50",
-                )}
-              >
-                <Plus className="size-3.5" /> Add &ldquo;{q.trim()}&rdquo; as a medicine not in the list
-              </li>
-            </ul>
+              </ul>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-2.5 grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto]">
+          <label className="block">
+            <span className="label">Dose</span>
+            <ComboInput ref={doseRef} label="Dose" value={entry.dose} onChange={(v) => setEntry((e) => ({ ...e, dose: v }))} options={lists.doses} placeholder="1+0+1" onEnter={() => durationRef.current?.focus()} inputProps={{ className: "input input-sm pr-7 font-medium" }} />
+          </label>
+          <label className="block">
+            <span className="label">Duration</span>
+            <ComboInput ref={durationRef} label="Duration" value={entry.duration} onChange={(v) => setEntry((e) => ({ ...e, duration: v }))} options={lists.durations} placeholder="7 days" onEnter={() => instructionRef.current?.focus()} />
+          </label>
+          <label className="block">
+            <span className="label">Instruction</span>
+            <ComboInput ref={instructionRef} label="Instruction" value={entry.instruction} onChange={(v) => setEntry((e) => ({ ...e, instruction: v }))} options={lists.instructions} placeholder="খাবার পরে" onEnter={() => othersRef.current?.focus()} />
+          </label>
+          <label className="block">
+            <span className="label">Others</span>
+            <ComboInput ref={othersRef} label="Others" value={entry.others} onChange={(v) => setEntry((e) => ({ ...e, others: v }))} options={lists.others} placeholder="Continue" onEnter={commit} />
+          </label>
+          <div className="col-span-2 flex gap-1.5 sm:col-span-1">
+            <button type="button" onClick={commit} className="btn btn-primary btn-sm h-8 flex-1" title="Add this medicine with its dosage to the prescription (Enter in Others)">
+              <Plus className="size-3.5" /> Add
+            </button>
+            <button type="button" onClick={() => setEntry(emptyLine())} className="btn btn-secondary btn-sm h-8 px-2" title="Clear dose, duration, instruction & others">
+              <Eraser className="size-3.5" />
+            </button>
           </div>
-        )}
+        </div>
       </div>
       {dupe && <p className="mt-2 rounded-md bg-amber-50 px-3 py-1.5 text-xs text-amber-800">{dupe}</p>}
-
 
       {items.length === 0 ? (
         <div className="mt-3 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 py-10 text-center">
           <Pill className="mb-2 size-6 text-slate-300" />
           <p className="text-sm text-slate-500">No medicines yet.</p>
-          <p className="text-xs text-slate-400">Search above, or load a template.</p>
+          <p className="text-xs text-slate-400">Choose a medicine and its dosage above, then press Add — or load a template.</p>
         </div>
       ) : (
         <>
