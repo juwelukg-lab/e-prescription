@@ -130,6 +130,8 @@ function encode(type: ColType, v: unknown): string | number | boolean {
  * Google allows ~60 read requests per minute. Instead of one read per tab, all tabs are
  * fetched in a single batchGet and shared by every request for SNAPSHOT_MS. Writes made
  * by this server clear the snapshot immediately.
+ * Large, rarely edited tabs (the medicine formulary) pass `cacheMs` and are kept out of
+ * that batch: they are read on their own and cached for longer.
  */
 
 const SNAPSHOT_MS = 5000;
@@ -182,12 +184,13 @@ async function load(fresh = false): Promise<Snapshot> {
   if (loading) return loading;
   loading = (async () => {
     await ensureTabs();
-    const ranges = registry.map((t) => `ranges=${encodeURIComponent(quote(t.name))}`).join("&");
+    const shared = registry.filter((t) => !t.cacheMs);
+    const ranges = shared.map((t) => `ranges=${encodeURIComponent(quote(t.name))}`).join("&");
     const res = await call<{ valueRanges: { values?: unknown[][] }[] }>(
       `/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&${ranges}`,
     );
     const tabs = new Map<string, TabData>();
-    registry.forEach((t, i) => {
+    shared.forEach((t, i) => {
       const values = res.valueRanges[i]?.values ?? [];
       tabs.set(t.name, { header: (values[0] ?? []).map((h) => String(h).trim()), rows: values.slice(1) });
     });
@@ -207,19 +210,42 @@ function invalidate() {
 
 export class Table<T extends { id: string }> {
   readonly columns: (keyof T & string)[];
-  private decoded: { from: Snapshot; rows: T[] } | null = null;
+  private decoded: { from: TabData; rows: T[] } | null = null;
+  private own: { at: number; data: TabData } | null = null;
+  private ownLoading: Promise<TabData> | null = null;
 
   constructor(
     readonly name: string,
     private readonly schema: Schema<T>,
+    /** When set, this tab is read separately from the shared snapshot and cached this long. */
+    readonly cacheMs?: number,
   ) {
     this.columns = Object.keys(schema) as (keyof T & string)[];
     registry.push(this);
   }
 
-  private async tab(fresh = false): Promise<{ snap: Snapshot; data: TabData }> {
-    const snap = await load(fresh);
-    return { snap, data: snap.tabs.get(this.name) ?? { header: [], rows: [] } };
+  private async tab(fresh = false): Promise<TabData> {
+    if (!this.cacheMs) return (await load(fresh)).tabs.get(this.name) ?? { header: [], rows: [] };
+    if (!fresh && this.own && Date.now() - this.own.at < this.cacheMs) return this.own.data;
+    if (this.ownLoading) return this.ownLoading;
+    this.ownLoading = (async () => {
+      await ensureTabs();
+      const res = await call<{ values?: unknown[][] }>(
+        `/values/${encodeURIComponent(quote(this.name))}?valueRenderOption=UNFORMATTED_VALUE`,
+      );
+      const values = res.values ?? [];
+      const data = { header: (values[0] ?? []).map((h) => String(h).trim()), rows: values.slice(1) };
+      this.own = { at: Date.now(), data };
+      return data;
+    })().finally(() => {
+      this.ownLoading = null;
+    });
+    return this.ownLoading;
+  }
+
+  private invalidate() {
+    if (this.cacheMs) this.own = null;
+    else invalidate();
   }
 
   private toRow(header: string[], obj: Partial<T>): unknown[] {
@@ -230,8 +256,8 @@ export class Table<T extends { id: string }> {
 
   /** All rows from the shared snapshot (at most a few seconds old). */
   async all(fresh = false): Promise<T[]> {
-    const { snap, data } = await this.tab(fresh);
-    if (this.decoded?.from === snap) return this.decoded.rows;
+    const data = await this.tab(fresh);
+    if (this.decoded?.from === data) return this.decoded.rows;
     const out: T[] = [];
     for (const r of data.rows) {
       const obj: Record<string, unknown> = {};
@@ -240,7 +266,7 @@ export class Table<T extends { id: string }> {
       });
       if (obj.id) out.push(obj as T);
     }
-    this.decoded = { from: snap, rows: out };
+    this.decoded = { from: data, rows: out };
     return out;
   }
 
@@ -252,7 +278,7 @@ export class Table<T extends { id: string }> {
   }
 
   private async header(): Promise<string[]> {
-    const { data } = await this.tab();
+    const data = await this.tab();
     return data.header.length ? data.header : this.columns;
   }
 
@@ -263,7 +289,7 @@ export class Table<T extends { id: string }> {
       `/values/${encodeURIComponent(quote(this.name))}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
       { method: "POST", body: { values: items.map((it) => this.toRow(header, it)) } },
     );
-    invalidate();
+    this.invalidate();
   }
 
   /** Current sheet row number (1-based) of each id, read fresh so concurrent edits can't shift rows. */
@@ -293,7 +319,7 @@ export class Table<T extends { id: string }> {
       return [{ range: `${quote(this.name)}!A${rowNo}:${lastCol}${rowNo}`, values: [this.toRow(header, { ...existing, ...patch })] }];
     });
     if (data.length) await call("/values:batchUpdate", { method: "POST", body: { valueInputOption: "RAW", data } });
-    invalidate();
+    this.invalidate();
   }
 
   async update(id: string, patch: Partial<T>) {
@@ -318,7 +344,7 @@ export class Table<T extends { id: string }> {
         requests: nums.map((n) => ({ deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: n - 1, endIndex: n } } })),
       },
     });
-    invalidate();
+    this.invalidate();
   }
 }
 

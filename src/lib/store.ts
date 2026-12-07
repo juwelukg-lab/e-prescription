@@ -126,7 +126,7 @@ export const T = {
   medicines: new Table<Medicine>("Medicines", {
     id: "string", brand: "string", generic: "string", strength: "string", form: "string", manufacturer: "string",
     active: "bool", createdAt: "date",
-  }),
+  }, 120_000), // ~21k rows: cached on its own for 2 minutes instead of joining the 5-second snapshot
   prescriptions: new Table<Prescription>("Prescriptions", {
     id: "string", rxNo: "string", patientId: "string", doctorId: "string", visitType: "string", ageText: "string",
     weightKg: "number", vitals: "json", complaints: "json", history: "json", generalExam: "json", systemicExam: "json",

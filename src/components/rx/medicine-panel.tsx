@@ -65,8 +65,11 @@ export function MedicinePanel({
   }
 
   function customFromText(raw: string): Pending {
-    const form = MED_FORMS.find((f) => raw.toLowerCase().startsWith(f.toLowerCase().replace(".", "")));
-    const brand = form ? raw.slice(form.replace(".", "").length).replace(/^\.?\s*/, "") : raw;
+    // A form counts only as a whole leading word ("Tab Napa", "Inf. Saline"), so brands like "Tabulin" stay intact.
+    // Longest forms first, so "Eye Drop" wins over "Drop".
+    const prefix = (f: string) => new RegExp(`^${f.replace(/\.$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.?(\\s+|$)`, "i");
+    const form = [...MED_FORMS].sort((a, b) => b.length - a.length).find((f) => prefix(f).test(raw));
+    const brand = form ? raw.replace(prefix(form), "") : raw;
     return { form: form ?? "Tab.", brand: brand || raw };
   }
 

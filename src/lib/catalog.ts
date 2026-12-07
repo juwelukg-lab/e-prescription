@@ -124,4 +124,4 @@ export const STARTER: Record<Category, string[]> = {
   followup: ["Report with investigations", "Follow up after 7 days", "Follow up after 1 month", "If needed", "৭ দিন পর আসবেন", "রিপোর্ট সহ দেখা করবেন"],
 };
 
-export const MED_FORMS = ["Tab.", "Cap.", "Syp.", "Susp.", "Inj.", "Inh.", "Drop", "Cream", "Oint.", "Gel", "Supp.", "Sach.", "Neb.", "Spray", "Lotion"];
+export const MED_FORMS = ["Tab.", "Cap.", "Syp.", "Susp.", "Inj.", "Inh.", "Drop", "Cream", "Oint.", "Gel", "Supp.", "Sach.", "Neb.", "Spray", "Lotion", "Inf.", "Sol.", "Eye Drop", "Eye Oint.", "Nasal Drop", "Ear Drop", "Chew. Tab.", "Disp. Tab."];
