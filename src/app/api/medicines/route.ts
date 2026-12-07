@@ -22,7 +22,16 @@ export async function GET(req: NextRequest) {
   const strip = ({ id, brand, generic, strength, form, manufacturer }: (typeof all)[number]) => ({ id, brand, generic, strength, form, manufacturer });
 
   if (generic) {
-    return NextResponse.json(all.filter((m) => m.generic.toLowerCase() === generic).sort(byBrandFormStrength).slice(0, 60).map(strip));
+    // Brands for a generic: same form & strength first (true substitutes), then the rest.
+    // A common generic has hundreds of products, so nothing is cut off alphabetically.
+    const form = req.nextUrl.searchParams.get("form") ?? "";
+    const strength = req.nextUrl.searchParams.get("strength") ?? "";
+    const norm = (s: string | null) => (s ?? "").toLowerCase().replace(/\s+/g, "");
+    const same = (m: Med) => !!form && norm(m.form) === norm(form) && norm(m.strength) === norm(strength);
+    const list = all.filter((m) => m.generic.toLowerCase() === generic).sort(byBrandFormStrength);
+    return NextResponse.json(
+      [...list.filter(same), ...list.filter((m) => !same(m))].slice(0, 500).map((m) => ({ ...strip(m), same: same(m) })),
+    );
   }
   if (!q) return NextResponse.json([]);
 

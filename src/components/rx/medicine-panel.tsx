@@ -303,7 +303,8 @@ function MedRow({
   onMove: (d: -1 | 1) => void;
   onEnterLast: () => void;
 }) {
-  const [alts, setAlts] = useState<MedicineHit[] | null>(null);
+  const [alts, setAlts] = useState<(MedicineHit & { same?: boolean })[] | null>(null);
+  const [allAlts, setAllAlts] = useState(false);
 
   async function loadAlts() {
     if (alts) {
@@ -311,8 +312,12 @@ function MedRow({
       return;
     }
     if (!item.generic) return;
-    const r = await fetch(`/api/medicines?generic=${encodeURIComponent(item.generic)}`);
-    setAlts(r.ok ? await r.json() : []);
+    const params = new URLSearchParams({ generic: item.generic, form: item.form ?? "", strength: item.strength ?? "" });
+    const r = await fetch(`/api/medicines?${params}`);
+    const list: (MedicineHit & { same?: boolean })[] = r.ok ? await r.json() : [];
+    // Show every brand when there is no exact substitute (or the medicine has no form/strength).
+    setAllAlts(!list.some((a) => a.same && !(a.brand === item.brand && a.strength === item.strength)));
+    setAlts(list);
   }
 
   const rowRef = useRef<HTMLLIElement>(null);
@@ -392,8 +397,11 @@ function MedRow({
       {alts && (
         <div className="mt-2 ml-8 flex flex-wrap gap-1.5 rounded-lg bg-slate-50 p-2">
           {alts.length <= 1 && <span className="text-xs text-slate-500">No other brands for this generic.</span>}
+          {alts.some((a) => a.same) && !allAlts && (
+            <span className="w-full text-[11px] text-slate-500">Same form &amp; strength:</span>
+          )}
           {alts
-            .filter((a) => !(a.brand === item.brand && a.strength === item.strength))
+            .filter((a) => !(a.brand === item.brand && a.strength === item.strength) && (allAlts || a.same))
             .map((a) => (
               <button
                 key={a.id}
@@ -408,6 +416,11 @@ function MedRow({
                 {a.form} <b>{a.brand}</b> {a.strength}
               </button>
             ))}
+          {!allAlts && alts.some((a) => !a.same) && (
+            <button type="button" onClick={() => setAllAlts(true)} className="rounded-md px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50">
+              Other forms &amp; strengths ({alts.filter((a) => !a.same).length}) →
+            </button>
+          )}
         </div>
       )}
 
