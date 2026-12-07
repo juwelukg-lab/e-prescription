@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
+  --font-bn: var(--font-bengali), var(--font-inter), sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, monospace;
+
+  /* Clinical blue-teal */
+  --color-brand-50: #eef8fb;
+  --color-brand-100: #d5eef5;
+  --color-brand-200: #aedde9;
+  --color-brand-300: #78c4d8;
+  --color-brand-400: #3fa4bf;
+  --color-brand-500: #1f87a5;
+  --color-brand-600: #156d8a;
+  --color-brand-700: #135870;
+  --color-brand-800: #144a5d;
+  --color-brand-900: #133e4f;
+  --color-brand-950: #0a2733;
+
+  --color-canvas: #f3f6f8;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { background: var(--color-canvas); color: var(--color-slate-800); font-size: 14px; }
+  ::selection { background: var(--color-brand-200); }
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 1px; }
+}
+
+@layer components {
+  .card { @apply rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]; }
+  .card-head { @apply flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5; }
+  .card-title { @apply text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase; }
+
+  .label { @apply mb-1 block text-xs font-medium text-slate-600; }
+  .input {
+    @apply h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800
+      placeholder:text-slate-400 transition-colors
+      focus:border-brand-500 focus:ring-3 focus:ring-brand-100 focus:outline-none
+      disabled:bg-slate-50 disabled:text-slate-500;
+  }
+  .input-sm { @apply h-8 px-2.5 text-[13px]; }
+  textarea.input { @apply h-auto py-2; }
+
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap
+      transition-colors disabled:pointer-events-none disabled:opacity-50 cursor-pointer select-none;
+  }
+  .btn-sm { @apply h-8 px-2.5 text-[13px]; }
+  .btn-primary { @apply bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800; }
+  .btn-secondary { @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-400; }
+  .btn-ghost { @apply text-slate-600 hover:bg-slate-100 hover:text-slate-900; }
+  .btn-danger { @apply border border-rose-200 bg-white text-rose-600 hover:bg-rose-50; }
+  .btn-success { @apply bg-emerald-600 text-white shadow-sm hover:bg-emerald-700; }
+
+  .chip {
+    @apply inline-flex max-w-full items-center gap-1 rounded-md border border-brand-100 bg-brand-50 py-0.5 pr-1 pl-2
+      text-[13px] text-brand-900;
+  }
+  .badge { @apply inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold; }
+
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase; }
+  .table td { @apply border-b border-slate-100 px-3 py-2.5 align-middle; }
+  .table tbody tr:hover td { @apply bg-brand-50/40; }
+}
+
+/* ---------- Print: A4 prescription ---------- */
+@page { size: A4; margin: 0; }
+
+@media print {
+  html, body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-root { padding: 0 !important; margin: 0 !important; background: #fff !important; }
+  .rx-sheet { box-shadow: none !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
