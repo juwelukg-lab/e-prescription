@@ -190,11 +190,17 @@ export function FavouriteManager({
   const [pending, start] = useTransition();
   const router = useRouter();
   const run = (fn: () => Promise<unknown>) => start(async () => { await fn(); router.refresh(); });
+  // The box both adds a phrase and filters the list (long lists such as investigations).
+  const SHOW = 200;
+  const needle = text.trim().toLowerCase();
+  const shown = needle ? rows.filter((r) => r.text.toLowerCase().includes(needle)) : rows;
 
   return (
     <div className="card">
       <div className="card-head">
-        <h2 className="card-title">{label}</h2>
+        <h2 className="card-title">
+          {label} <span className="font-normal text-slate-400">({rows.length.toLocaleString()})</span>
+        </h2>
         <span className="text-xs text-slate-500">Used phrases are learned automatically when you save a prescription.</span>
       </div>
       <form
@@ -206,12 +212,13 @@ export function FavouriteManager({
           setText("");
         }}
       >
-        <input value={text} onChange={(e) => setText(e.target.value)} className="input" placeholder={`Add to ${label.toLowerCase()}…`} />
+        <input value={text} onChange={(e) => setText(e.target.value)} className="input" placeholder={`Search or add to ${label.toLowerCase()}…`} />
         <button className="btn btn-primary" disabled={pending}><Plus className="size-4" /> Add</button>
       </form>
       <ul className="divide-y divide-slate-100">
         {rows.length === 0 && <li className="p-6 text-center text-sm text-slate-500">Nothing here yet.</li>}
-        {rows.map((r) => (
+        {rows.length > 0 && shown.length === 0 && <li className="p-6 text-center text-sm text-slate-500">No match — press Add to save it.</li>}
+        {shown.slice(0, SHOW).map((r) => (
           <li key={r.id} className="flex items-center gap-3 px-4 py-2">
             <span className="flex-1 text-[13px] text-slate-800">{r.text}</span>
             {!r.mine && <span className="badge bg-slate-100 text-slate-500">Hospital list</span>}
@@ -233,6 +240,11 @@ export function FavouriteManager({
             )}
           </li>
         ))}
+        {shown.length > SHOW && (
+          <li className="px-4 py-3 text-center text-xs text-slate-500">
+            Showing {SHOW} of {shown.length.toLocaleString()} — type above to narrow the list.
+          </li>
+        )}
       </ul>
     </div>
   );
