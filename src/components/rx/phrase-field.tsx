@@ -48,8 +48,8 @@ export function PhraseField({ label, values, onChange, suggestions, placeholder,
       words.length > 1 || starts.length + contains.length < 8
         ? pool.filter((s) => {
             if (s.toLowerCase().includes(q)) return false;
-            const n = norm(s);
-            return words.every((w) => n.includes(w));
+            const n = ` ${norm(s)}`;
+            return words.every((w) => n.includes(` ${w}`)); // word starts: "abd" → abdomen, but "ct" ≠ "functional"
           }).sort((a, b) => a.length - b.length) // shortest = most general test first
         : [];
     return [...starts, ...contains, ...loose].slice(0, 8);
