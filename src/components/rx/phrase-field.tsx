@@ -30,13 +30,29 @@ export function PhraseField({ label, values, onChange, suggestions, placeholder,
   const listId = useId();
 
   const lower = new Set(values.map((v) => v.toLowerCase()));
+  // Lower-case, punctuation-free, with common abbreviations spelled out (USG = ultrasonogram, X-ray = xray).
+  const norm = (s: string) =>
+    ` ${s.toLowerCase().replace(/x-ray/g, "xray").replace(/[^\p{L}\p{N}]+/gu, " ")} `
+      .replace(/ (usg|ultrasound|ultrasonography) /g, " ultrasonogram ")
+      .replace(/ (ct scan|ct\.? scan) /g, " ct ")
+      .trim();
   const matches = useMemo(() => {
     const q = text.trim().toLowerCase();
     const pool = suggestions.filter((s) => !lower.has(s.toLowerCase()));
     if (!q) return pool.slice(0, 8);
     const starts = pool.filter((s) => s.toLowerCase().startsWith(q));
     const contains = pool.filter((s) => !s.toLowerCase().startsWith(q) && s.toLowerCase().includes(q));
-    return [...starts, ...contains].slice(0, 8);
+    // Then every typed word anywhere, in any order ("usg whole" → "Ultrasonogram of Whole Abdomen").
+    const words = norm(q).split(" ").filter(Boolean);
+    const loose =
+      words.length > 1 || starts.length + contains.length < 8
+        ? pool.filter((s) => {
+            if (s.toLowerCase().includes(q)) return false;
+            const n = norm(s);
+            return words.every((w) => n.includes(w));
+          }).sort((a, b) => a.length - b.length) // shortest = most general test first
+        : [];
+    return [...starts, ...contains, ...loose].slice(0, 8);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, suggestions, values]);
 
